@@ -782,6 +782,17 @@ public class UserHandler {
 
     // UpdateDelta helper methods moved to RequestResultHandler for reuse
 
+    /**
+     * members.insert of the account into a group: already a member is a no-op, a missing target
+     * GROUP is an invalid value. The default UnknownUidException would report the ACCOUNT as missing.
+     */
+    static final class AddMember extends RequestResultHandler.IgnoreDuplicate<Directory.Members.Insert, Member> {
+        @Override
+        public Object handleNotFound(IOException e) {
+            throw new InvalidAttributeValueException("Cannot add member: target group not found", e);
+        }
+    }
+
     public static User fetchCurrentUserData(GoogleApiExecutor executor, Uid uid, Set<String> requiredFields) {
         try {
             Directory.Users.Get request = executor.getDirectory().users().get(uid.getUidValue());
@@ -1055,7 +1066,7 @@ public class UserHandler {
         for (Object groupId : groups) {
             if (groupId instanceof String) {
                 executor.execute(createMemberById(service, (String) groupId, uid.getUidValue(), "MEMBER"),
-                        new RequestResultHandler.IgnoreDuplicate<Directory.Members.Insert, Member>());
+                        new AddMember());
             }
         }
     }
@@ -1195,7 +1206,7 @@ public class UserHandler {
                     if (!currentGroups.contains(newGroup)) {
                         try {
                             executor.execute(createMemberById(service, newGroup, uid.getUidValue(), "MEMBER"),
-                                    new RequestResultHandler.IgnoreDuplicate<Directory.Members.Insert, Member>());
+                                    new AddMember());
                         } catch (Exception e) {
                             logger.warn(e, "Failed to add user {0} to group {1}", uid.getUidValue(), newGroup);
                             throw ConnectorException.wrap(e);
@@ -1216,7 +1227,7 @@ public class UserHandler {
                         try {
                             executor.execute(createMemberById(service, (String) groupId, 
                                     uid.getUidValue(), "MEMBER"),
-                                    new RequestResultHandler.IgnoreDuplicate<Directory.Members.Insert, Member>());
+                                    new AddMember());
                         } catch (Exception e) {
                             logger.warn(e, "Failed to add user {0} to group {1}", uid.getUidValue(), groupId);
                             throw ConnectorException.wrap(e);

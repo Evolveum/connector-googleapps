@@ -275,9 +275,9 @@ public class GoogleAppsUserUpdateGroupsTest extends GoogleAppsConnectorTestBase 
                 Arrays.asList("nonexistent@example.com"), // valuesToAdd
                 null)); // valuesToRemove
 
-        // Adding a membership to a missing group must fail visibly.
+        // Adding a membership to a missing group must fail visibly, but not as a missing account.
         org.testng.Assert.expectThrows(
-                org.identityconnectors.framework.common.exceptions.UnknownUidException.class,
+                org.identityconnectors.framework.common.exceptions.InvalidAttributeValueException.class,
                 () -> connectorFacade.updateDelta(ObjectClass.ACCOUNT, new Uid("user010"), modifications, null));
 
         // Verify API call was attempted
