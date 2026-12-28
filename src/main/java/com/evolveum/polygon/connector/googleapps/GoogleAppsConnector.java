@@ -25,8 +25,8 @@ package com.evolveum.polygon.connector.googleapps;
 
 import com.evolveum.polygon.connector.googleapps.cache.ConnectorObjectsCache;
 import com.google.api.services.directory.Directory;
-import com.google.api.services.directory.model.Users;
 import org.identityconnectors.common.logging.Log;
+import org.identityconnectors.framework.common.exceptions.ConnectionFailedException;
 import org.identityconnectors.framework.common.exceptions.ConnectorException;
 import org.identityconnectors.framework.common.objects.Attribute;
 import org.identityconnectors.framework.common.objects.AttributeDelta;
@@ -288,16 +288,19 @@ public class GoogleAppsConnector implements Connector, CreateOp, DeleteOp, Schem
     @Override
     public void test() {
         logger.info("Testing connection... ");
+        // One attempt, outside the executor: a probe should answer promptly. With retries an
+        // unresponsive token endpoint keeps test() busy for more than two minutes, because
+        // httpSocketTimeout does not apply to the token refresh.
         try {
             // Test connection with minimal data fetch (only 1 user, only id field)
-            Directory.Users.List request = configuration.getDirectory().users().list()
+            configuration.getDirectory().users().list()
                     .setCustomer(MY_CUSTOMER_ID)
                     .setMaxResults(1)
-                    .setFields("users(id)");
-            apiExecutor.execute(request, new RequestResultHandler.NoOp<Directory.Users.List, Users>());
+                    .setFields("users(id)")
+                    .execute();
         } catch (IOException e) {
-            logger.error("failed: {0}", e);
-            throw ConnectorException.wrap(e);
+            logger.error("Google Directory API probe failed: {0}", e.getMessage());
+            throw new ConnectionFailedException("Google Directory API probe failed: " + e.getMessage(), e);
         }
         logger.info("OK.");
     }
