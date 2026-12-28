@@ -87,7 +87,7 @@ public class UserConverter {
      * Convert Google User to ConnectorObject.
      */
     public static ConnectorObject fromUser(User user, Set<String> attributesToGet,
-                                           Directory.Groups groupService, GoogleAppsConfiguration configuration,
+                                           GoogleApiExecutor groupReader, GoogleAppsConfiguration configuration,
                                            OperationOptions options) {
         ConnectorObjectBuilder builder = new ConnectorObjectBuilder();
         if (null != user.getEtag()) {
@@ -97,11 +97,11 @@ public class UserConverter {
         }
         builder.setName(user.getPrimaryEmail());
 
-        return getUserFromResource(user, builder, attributesToGet, groupService, configuration, options);
+        return getUserFromResource(user, builder, attributesToGet, groupReader, configuration, options);
     }
 
     private static ConnectorObject getUserFromResource(User user, ConnectorObjectBuilder builder,
-                                                       Set<String> attributesToGet, Directory.Groups groupService,
+                                                       Set<String> attributesToGet, GoogleApiExecutor groupReader,
                                                        GoogleAppsConfiguration configuration, OperationOptions options) {
         // Optional
         // If both givenName and familyName are empty then Google didn't return
@@ -243,7 +243,7 @@ public class UserConverter {
                 builder.addAttribute(RequestResultHandler.createIncompleteAttribute(PredefinedAttributes.GROUPS_NAME));
             } else {
                 builder.addAttribute(AttributeBuilder.build(PredefinedAttributes.GROUPS_NAME,
-                        GroupConverter.listGroups(groupService, user.getId())));
+                        GroupConverter.listGroups(groupReader, user.getId())));
             }
         }
 

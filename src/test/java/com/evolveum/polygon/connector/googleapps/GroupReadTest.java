@@ -66,11 +66,11 @@ public class GroupReadTest extends GoogleAppsConnectorTestBase {
         stubGroups(null, status, mediaType, body);
 
         // When: Read user group memberships
-        Throwable failure = catchThrowable(() -> GroupConverter.listGroups(configuration.getDirectory().groups(), "user001"));
+        Throwable failure = catchThrowable(() -> GroupConverter.listGroups(executor(), "user001"));
 
-        // Then: Propagate original HTTP failure
+        // Then: Propagate original HTTP failure (5xx after the executor retries)
         assertFailure(failure, status);
-        verifyGroups(null);
+        verifyGroups(null, attempts(status));
     }
 
     @Test(dataProvider = "errorResponses")
@@ -95,12 +95,12 @@ public class GroupReadTest extends GoogleAppsConnectorTestBase {
         stubGroups("next", status, mediaType, body);
 
         // When: Read all user group pages
-        Throwable failure = catchThrowable(() -> GroupConverter.listGroups(configuration.getDirectory().groups(), "user001"));
+        Throwable failure = catchThrowable(() -> GroupConverter.listGroups(executor(), "user001"));
 
         // Then: Reject incomplete group result
         assertFailure(failure, status);
         verifyGroups(null);
-        verifyGroups("next");
+        verifyGroups("next", attempts(status));
     }
 
     @Test(dataProvider = "failedUpdates")
@@ -117,14 +117,14 @@ public class GroupReadTest extends GoogleAppsConnectorTestBase {
 
         // Then: Fail before modifying memberships
         assertFailure(failure, status);
-        verifyGroups(null);
         if (paged) {
-            verifyGroups("next");
+            verifyGroups(null);
         }
+        verifyGroups(paged ? "next" : null, attempts(status));
         GoogleApiMockServer.verify(0, postRequestedFor(urlPathEqualTo("/admin/directory/v1/groups/new-group/members")));
         GoogleApiMockServer.verify(0, deleteRequestedFor(urlPathEqualTo("/admin/directory/v1/groups/old-group/members/user001")));
         assertThat(GoogleApiMockServer.getAllRequests().stream().filter(request -> request.getUrl().startsWith("/admin/")))
-                .hasSize(paged ? 2 : 1).allSatisfy(request -> assertThat(request.getMethod().getName()).isEqualTo("GET"));
+                .hasSize((paged ? 1 : 0) + attempts(status)).allSatisfy(request -> assertThat(request.getMethod().getName()).isEqualTo("GET"));
     }
 
     @Test(dataProvider = "emptyResponses")
@@ -135,7 +135,7 @@ public class GroupReadTest extends GoogleAppsConnectorTestBase {
 
         // When: Read empty membership lists
         List<Map<String, String>> members = GroupConverter.listAllMembers(configuration.getDirectory().members(), "group001", "MEMBER");
-        Set<String> groups = GroupConverter.listGroups(configuration.getDirectory().groups(), "user001");
+        Set<String> groups = GroupConverter.listGroups(executor(), "user001");
 
         // Then: Accept successful empty results
         assertThat(members).isEmpty();
@@ -170,7 +170,7 @@ public class GroupReadTest extends GoogleAppsConnectorTestBase {
         stubGroups("next", 200, "application/json", "{\"groups\":[{\"id\":\"group002\"}]}");
 
         // When: Read all user group pages
-        Set<String> groups = GroupConverter.listGroups(configuration.getDirectory().groups(), "user001");
+        Set<String> groups = GroupConverter.listGroups(executor(), "user001");
 
         // Then: Return complete group identifiers
         assertThat(groups).containsExactlyInAnyOrder("group001", "group002");
@@ -196,8 +196,22 @@ public class GroupReadTest extends GoogleAppsConnectorTestBase {
     }
 
     private void verifyGroups(String page) {
-        GoogleApiMockServer.verify(1, getRequestedFor(urlPathEqualTo("/admin/directory/v1/groups"))
+        verifyGroups(page, 1);
+    }
+
+    private void verifyGroups(String page, int count) {
+        GoogleApiMockServer.verify(count, getRequestedFor(urlPathEqualTo("/admin/directory/v1/groups"))
                 .withQueryParam("userKey", equalTo("user001")).withQueryParam("pageToken", page == null ? absent() : equalTo(page)));
+    }
+
+    // groups.list goes through the executor: 5xx is retried four times
+    private static int attempts(int status) {
+        return status >= 500 ? 5 : 1;
+    }
+
+    // backoff without waiting; the facade-level replace test still waits for real
+    private GoogleApiExecutor executor() {
+        return new GoogleApiExecutor(configuration, delay -> { });
     }
 
     private void assertFailure(Throwable failure, int status) {

@@ -158,6 +158,23 @@ public class GoogleApiExecutor {
                     case HttpStatus.SC_TOO_MANY_REQUESTS:
                         throw RetryableException.wrap(e.getMessage(), e);
 
+                    case HttpStatusCodes.STATUS_CODE_BAD_REQUEST:
+                        // groups.list of an existing user sporadically answers 400 failedPrecondition
+                        // and the same call passes later; without a retry it fails the whole search
+                        if (!(request instanceof Directory.Groups.List)
+                                || !hasReason(e, "failedPrecondition")) {
+                            return handler.handleError(e);
+                        }
+                        String userKey = ((Directory.Groups.List) request).getUserKey();
+                        if (retryIndex >= MAX_RETRY_INDEX) {
+                            logger.error("groups.list userKey={0} still answers 400 failedPrecondition, retries exhausted",
+                                    userKey);
+                            return handler.handleError(e);
+                        }
+                        logger.warn("retrying 400 failedPrecondition on groups.list userKey={0}, retry index {1}",
+                                userKey, retryIndex + 1);
+                        break;
+
                     case HttpStatusCodes.STATUS_CODE_SERVER_ERROR:
                     case HttpStatusCodes.STATUS_CODE_BAD_GATEWAY:
                     case HttpStatusCodes.STATUS_CODE_SERVICE_UNAVAILABLE:

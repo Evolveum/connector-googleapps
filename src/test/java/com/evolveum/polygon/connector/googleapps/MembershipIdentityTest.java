@@ -27,6 +27,9 @@ public class MembershipIdentityTest {
         config.setDomain("example.com"); config.setAllowCache(false);
         GoogleAppsConnector connector=new GoogleAppsConnector(); connector.init(config);
         Directory directory=directory("{\"groups\":[{\"id\":\"group-id\",\"email\":\"group@example.com\"}]}");
-        assertThat(GroupConverter.listGroups(directory.groups(), "user-id")).containsExactly("group-id");
+        GoogleApiExecutor executor=new GoogleApiExecutor(new GoogleAppsConfiguration() {
+            @Override public Directory getDirectory() { return directory; }
+        });
+        assertThat(GroupConverter.listGroups(executor, "user-id")).containsExactly("group-id");
     }
 }

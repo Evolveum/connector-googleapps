@@ -1169,7 +1169,7 @@ public class UserHandler {
             List<Object> valuesToReplace = groupsDelta.getValuesToReplace();
             if (valuesToReplace != null) {
                 // Replace operation - get current group memberships and replace completely
-                Set<String> currentGroups = GroupConverter.listGroups(executor.getDirectory().groups(), uid.getUidValue());
+                Set<String> currentGroups = GroupConverter.listGroups(executor, uid.getUidValue());
                 Set<String> newGroups = new HashSet<>();
                 for (Object groupId : valuesToReplace) {
                     if (groupId instanceof String) {
@@ -1308,7 +1308,7 @@ public class UserHandler {
 
             executor.execute(request,
                     new RequestResultHandler.ReadQuery<>(
-                            user -> UserConverter.fromUser(user, attributesToGet, executor.getDirectory().groups(), executor.getConfiguration(), options),
+                            user -> UserConverter.fromUser(user, attributesToGet, executor, executor.getConfiguration(), options),
                             objectsCache::addUser,
                             handler));
 
@@ -1334,7 +1334,7 @@ public class UserHandler {
 
             executor.execute(request,
                     new RequestResultHandler.ReadQuery<>(
-                            user -> UserConverter.fromUser(user, attributesToGet, executor.getDirectory().groups(), executor.getConfiguration(), options),
+                            user -> UserConverter.fromUser(user, attributesToGet, executor, executor.getConfiguration(), options),
                             objectsCache::addUser,
                             handler));
 
@@ -1500,7 +1500,7 @@ public class UserHandler {
                 for (User user : result.getUsers()) {
                     if (fetched >= targetSize) break;
                     handler.handle(UserConverter.fromUser(user,
-                            attributesToGet, executor.getDirectory().groups(),
+                            attributesToGet, executor,
                             executor.getConfiguration(), options));
                     fetched++;
                 }
@@ -1544,7 +1544,7 @@ public class UserHandler {
                         if (null != value.getUsers()) {
                             for (User user : value.getUsers()) {
                                 handler.handle(UserConverter.fromUser(user,
-                                        attributesToGet, executor.getDirectory().groups(),
+                                        attributesToGet, executor,
                                         executor.getConfiguration(), options));
                             }
                         }
@@ -1582,7 +1582,7 @@ public class UserHandler {
                             if (null != value.getUsers()) {
                                 for (User user : value.getUsers()) {
                                     handler.handle(UserConverter.fromUser(user,
-                                            attributesToGet, executor.getDirectory().groups(),
+                                            attributesToGet, executor,
                                             executor.getConfiguration(), options));
                                 }
                             }
