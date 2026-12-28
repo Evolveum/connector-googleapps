@@ -172,15 +172,30 @@ public class GroupConverter {
 
     /**
     Returns all group pages; any read failure throws ConnectorException without returning partial data.
+    Pages go through the executor (retries of 5xx and of 400 failedPrecondition);
+    a retry re-sends the same request, so the page token is kept.
     */
-    public static Set<String> listGroups(Directory.Groups service, String userKey) {
+    public static Set<String> listGroups(GoogleApiExecutor executor, String userKey) {
         final Set<String> result = new HashSet<String>();
         long startTime = System.currentTimeMillis();
         try {
-            Directory.Groups.List request = service.list();
+            Directory.Groups.List request = executor.getDirectory().groups().list();
             request.setUserKey(userKey);
             do {
-                Groups currentPage = request.execute();
+                Groups currentPage = executor.execute(request,
+                        new RequestResultHandler<Directory.Groups.List, Groups, Groups>() {
+                            @Override
+                            public Groups handleResult(Directory.Groups.List request, Groups value) {
+                                return value;
+                            }
+
+                            @Override
+                            public Groups handleNotFound(IOException e) {
+                                // the default UnknownUidException in the middle of a search
+                                // would read as "the account is gone"
+                                throw ConnectorException.wrap(e);
+                            }
+                        });
                 List<Group> groups = currentPage.getGroups();
                 if (null != groups) {
                     for (Group group : groups) {
